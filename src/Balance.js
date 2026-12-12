@@ -6,86 +6,22 @@ function ejecutarPipelineBancario(month) {
     // =================================================================
     Logger.log("Iniciando fase de lectura analítica de históricos...");
 
-    const tsHistorico = SpreadsheetApp.openById(Config.SPREADSHEET_ID);
-    const hojaHistorialBanco = tsHistorico.getSheetByName(Config.CSV_SHEET_NAME);
-    const hojaHistorialTickets = tsHistorico.getSheetByName('Historial_Tickets');
+    // Año con el que se concilia (el del libro de presupuestos)
+    const anio = new Date().getFullYear();
 
-    const mesesEspanol = [
-        "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-        "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
-    ];
-
-    const mapaMesesCategorias = new Map();
-
-    // A. Procesar Datos de Tickets de la IA (Solo Lectura)
-    /*if (hojaHistorialTickets) {
-        const tickets = hojaHistorialTickets.getDataRange().getValues();
-        for (let i = 1; i < tickets.length; i++) {
-            const fechaCelda = tickets[i][0];
-            const importe = parseFloat(tickets[i][4]);
-            const categoria = String(tickets[i][5] || "Otros").trim();
-
-            if (fechaCelda instanceof Date && !isNaN(importe)) {
-                const nombreMesKey = mesesEspanol[fechaCelda.getMonth()];
-                if (!mapaMesesCategorias.has(nombreMesKey)) mapaMesesCategorias.set(nombreMesKey, new Map());
-
-                const mapaDelMes = mapaMesesCategorias.get(nombreMesKey);
-                mapaDelMes.set(categoria, (mapaDelMes.get(categoria) || 0) - Math.abs(importe));
-            }
-        }
-    }*/
-
-    // B. Procesar Datos de Banco con Filtro Anti-Duplicados (Solo Lectura)
-    if (hojaHistorialBanco) {
-        const transaccionesBanco = hojaHistorialBanco.getDataRange().getValues();
-        const setTotalesTicketsMapeados = new Set();
-
-        if (hojaHistorialTickets) {
-            const tickets = hojaHistorialTickets.getDataRange().getValues();
-            for (let i = 1; i < tickets.length; i++) {
-                const fechaCelda = tickets[i][0];
-                const importeFila = parseFloat(tickets[i][4]);
-                if (fechaCelda instanceof Date && !isNaN(importeFila)) {
-                    setTotalesTicketsMapeados.add(`${mesesEspanol[fechaCelda.getMonth()]}_${Math.abs(importeFila).toFixed(2)}`);
-                }
-            }
-        }
-
-        for (let i = 1; i < transaccionesBanco.length; i++) {
-            const fechaCelda = transaccionesBanco[i][0];
-            const importe = parseFloat(transaccionesBanco[i][2]);
-            const descripcion = String(transaccionesBanco[i][1]).toLowerCase();
-            const categoria = String(transaccionesBanco[i][5] || "Otros").trim();
-
-            if (fechaCelda instanceof Date && !isNaN(importe)) {
-                const nombreMesKey = mesesEspanol[fechaCelda.getMonth()];
-                const claveDuplicado = `${nombreMesKey}_${Math.abs(importe).toFixed(2)}`;
-                const esSupermercado = descripcion.includes("mercadona") || descripcion.includes("hiper centro") || descripcion.includes("lidl") || descripcion.includes("aldi");
-
-                //if (esSupermercado && setTotalesTicketsMapeados.has(claveDuplicado)) continue;
-
-                if (!mapaMesesCategorias.has(nombreMesKey)) mapaMesesCategorias.set(nombreMesKey, new Map());
-                const mapaDelMes = mapaMesesCategorias.get(nombreMesKey);
-                mapaDelMes.set(categoria, (mapaDelMes.get(categoria) || 0) + importe);
-            }
-        }
-    }
+    // Concilia tickets con banco y devuelve: mes -> categoría -> importe neto
+    const { mapa, informe } = Conciliador.construirMapa(anio);
+    Logger.log(Conciliador.resumen(informe));
 
     // =================================================================
-    // 🧪 MODO PRUEBA / INYECCIÓN POR MES
+    // 🧪 INYECCIÓN POR MES
     // =================================================================
-    const mapaPruebaUnMes = new Map();
-
-    if (mapaMesesCategorias.has(month)) {
-        Logger.log(`🧪 MODO PRUEBA: Set de datos aislado de forma exclusiva para la pestaña ${month}.`);
-        mapaPruebaUnMes.set(month, mapaMesesCategorias.get(month));
-
-        // Inyectamos el mapa filtrado para ese mes específico
-        ConsolidadorPlantilla.inyectarTotales(mapaPruebaUnMes);
+    if (mapa.has(month)) {
+        Logger.log(`🧪 Inyectando solo la pestaña ${month}.`);
+        const soloMes = new Map([[month, mapa.get(month)]]);
+        const informes = ConsolidadorPlantilla.inyectarTotales(soloMes);
+        Logger.log(JSON.stringify(informes));
     } else {
-        Logger.log(`⚠️ Aviso Prueba: El mapa analítico no ha recopilado ninguna transacción fechada en ${month}.`);
+        Logger.log(`⚠️ Aviso: no hay ninguna transacción fechada en ${month} de ${anio}.`);
     }
-
-    // Para procesar todos los meses completos (sin aislamiento), descomentarías la siguiente línea:
-    // ConsolidadorPlantilla.inyectarTotales(mapaMesesCategorias);
 }

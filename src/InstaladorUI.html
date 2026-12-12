@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    body { font-family: Arial, sans-serif; font-size: 14px; color: #202124; margin: 0; padding: 4px 8px; }
+    h3 { margin: 4px 0 12px; }
+    label { display: block; font-weight: bold; margin: 14px 0 4px; }
+    input[type=text], input[type=password] { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #dadce0; border-radius: 4px; }
+    .ayuda { color: #5f6368; font-size: 12px; margin-top: 4px; }
+    .check { display: flex; gap: 8px; align-items: flex-start; margin-top: 16px; font-size: 13px; }
+    button { margin-top: 18px; width: 100%; padding: 10px; background: #1a73e8; color: #fff; border: 0; border-radius: 4px; font-size: 14px; cursor: pointer; }
+    button:disabled { background: #9aa0a6; cursor: default; }
+    #estado { margin-top: 14px; font-size: 13px; }
+    .ok { color: #188038; } .error { color: #d93025; }
+    .aviso { background: #fef7e0; padding: 8px; border-radius: 4px; font-size: 12px; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <h3>Instalar FinSheetFlow</h3>
+
+  <? if (instalado) { ?>
+    <div class="aviso">Ya está instalado en esta hoja. Si vuelves a instalar, se actualiza la configuración y se mantiene un único activador.</div>
+  <? } ?>
+
+  <label for="apiKey">1. Clave de Gemini</label>
+  <input type="password" id="apiKey" placeholder="AIza..." autocomplete="off">
+  <div class="ayuda">Gratis en <a href="https://aistudio.google.com/apikey" target="_blank">Google AI Studio</a> → «Create API key». Se guarda solo en tu copia del script.</div>
+
+  <label for="urlIG">2. Hoja de Ingresos y Gastos (opcional)</label>
+  <input type="text" id="urlIG" placeholder="https://docs.google.com/spreadsheets/d/...">
+  <div class="ayuda">Si la usas, pega aquí su enlace. Puedes dejarlo vacío y añadirla más tarde reinstalando.</div>
+
+  <? if (telemetriaDisponible) { ?>
+    <div class="check">
+      <input type="checkbox" id="telemetria">
+      <label for="telemetria" style="font-weight:normal;margin:0">Enviar un aviso <b>anónimo</b> de que se ha instalado (solo la versión y el mes, sin datos tuyos). Me ayuda a saber si el proyecto se usa.</label>
+    </div>
+  <? } ?>
+
+  <button id="boton" onclick="instalar()">Instalar</button>
+  <div id="estado"></div>
+
+  <script>
+    function instalar() {
+      const boton = document.getElementById('boton');
+      const estado = document.getElementById('estado');
+      const tel = document.getElementById('telemetria');
+      boton.disabled = true;
+      estado.className = '';
+      estado.textContent = 'Comprobando la clave y preparando la carpeta…';
+      google.script.run
+        .withSuccessHandler(function (r) {
+          if (r.ok) {
+            estado.className = 'ok';
+            estado.innerHTML = r.mensaje + (r.carpetaUrl ? '<br><br><a href="' + r.carpetaUrl + '" target="_blank">Abrir la carpeta</a>' : '');
+            boton.textContent = 'Instalado';
+          } else {
+            estado.className = 'error';
+            estado.textContent = r.mensaje;
+            boton.disabled = false;
+          }
+        })
+        .withFailureHandler(function (e) {
+          estado.className = 'error';
+          estado.textContent = 'Error inesperado: ' + e.message;
+          boton.disabled = false;
+        })
+        .instalar({
+          apiKey: document.getElementById('apiKey').value,
+          urlIngresosGastos: document.getElementById('urlIG').value,
+          telemetria: tel ? tel.checked : false
+        });
+    }
+  </script>
+</body>
+</html>
