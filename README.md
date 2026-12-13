@@ -2,6 +2,12 @@
 
 **FinSheetFlow** es un motor *open-source* y *serverless* desarrollado en Google Apps Script que automatiza por completo la gestión de tus finanzas personales directamente en Google Sheets.
 
+**Haz una foto al ticket del súper y cada producto aparece en tu hoja, categorizado:**
+
+<img src="doc/img/ticket-history.png" width="700" alt="Ticket desglosado por FinSheetFlow">
+
+👉 [Instalación en 2 minutos](#️-instalación-paso-a-paso-2-minutos)
+
 ---
 
 ### 📸 OCR de Tickets con IA (Gemini API)
@@ -32,20 +38,102 @@ El flujo de datos opera de forma pasiva y eficiente en los servidores de Google:
 5. **Estructuración:** Gemini procesa el archivo visual, extrae los datos e introduce las categorías y el tipo de gasto (*Necesidad / Deseo* aplicando principios de la ley de Pareto).
 6. **Indexación:** El script parsea la respuesta e inserta las filas en tiempo real en la pestaña correspondiente de Google Sheets. Una vez completado con éxito, el archivo original se envía a la papelera de Drive para mantener la carpeta limpia.
 
-## 🛠️ Instalación (2 minutos)
+## 🛠️ Instalación paso a paso (2 minutos)
 
-1. **Consigue una clave gratuita de Gemini** en [Google AI Studio](https://aistudio.google.com/apikey) → *Create API key*.
-2. **Crea tu copia de la plantilla:** [FinSheetFlow](https://docs.google.com/spreadsheets/d/17uY7_En0xcvoR4LDboTAqMN8Ew28sxi4yCqm1pZSgkE/copy). El código va incluido en la copia; no tienes que subir nada a Apps Script.
-3. **Abre tu copia → menú `💼 FinSheetFlow` → `🚀 Instalar FinSheetFlow`.**
-4. **Acepta los permisos.** Si aparece *«Google no ha verificado esta aplicación»*, pulsa *Configuración avanzada → Ir a FinSheetFlow*. Es normal: el código está en tu copia y se ejecuta en tu cuenta.
-5. **Pega tu clave de Gemini, elige el modelo** en el desplegable (y, si la usas, el enlace de tu hoja de [Ingresos y Gastos](https://docs.google.com/spreadsheets/d/1JmGlisxVG0yTu2mDnacsDl4PNVyGZSwZoMypWpo7RX4/copy)) y pulsa **Instalar**.
+**Necesitas:** una cuenta de Google y una clave gratuita de Gemini, que se crea en [Google AI Studio](https://aistudio.google.com/apikey) → *Create API key*.
 
-El asistente crea la carpeta **«FinSheetFlow · Buzón»** en tu Drive, guarda la configuración y programa el procesado automático **cada hora**. Para cambiar la clave: menú → `⚙️ Reconfigurar`. Para quitarlo: `🗑️ Desinstalar`.
+### 1. Copia la plantilla
+Abre [este enlace](https://docs.google.com/spreadsheets/d/17uY7_En0xcvoR4LDboTAqMN8Ew28sxi4yCqm1pZSgkE/copy) y pulsa **Make a copy**. El código va incluido en la copia; no tienes que subir nada a Apps Script.
 
-### Uso diario
-Sube fotos de tickets, PDFs o extractos del banco a la carpeta **«FinSheetFlow · Buzón»** (por ejemplo, desde la app de Google Drive del móvil). Se procesan solos cada hora, o al momento con menú → `📸 Procesar ahora`.
+<img src="doc/img/copy-document.png" width="600" alt="Crear una copia de la plantilla">
 
-### Instalación manual (desarrolladores)
+### 2. Abre el menú FinSheetFlow → 🚀 Instalar FinSheetFlow
+
+<img src="doc/img/instrucciones.png" width="600" alt="Menú Instalar FinSheetFlow">
+
+### 3. Acepta los permisos
+Google pide permiso para que el script funcione en tu cuenta. Pulsa **OK**.
+
+<img src="doc/img/authorization.png" width="600" alt="Autorización requerida">
+
+Como la app no está verificada por Google, aparece un aviso. Es normal: el código está en tu copia y solo se ejecuta en tu cuenta. Pulsa **Advanced → Go to FinSheetFlow (unsafe)**.
+
+<img src="doc/img/verification-app.png" width="600" alt="Aviso de app no verificada">
+
+Marca **Select all** y pulsa **Continue**.
+
+<p>
+  <img src="doc/img/wants-access-1.png" width="290" alt="Permisos de FinSheetFlow (1)">
+  <img src="doc/img/wants-acces-2.png" width="290" alt="Permisos de FinSheetFlow (2)">
+</p>
+
+<details>
+<summary>¿Para qué es cada permiso?</summary>
+
+| Permiso | Para qué lo usa FinSheetFlow |
+|---|---|
+| Google Drive | Leer los tickets y extractos de tu carpeta y crear la carpeta «FinSheetFlow · Buzón» |
+| Google Sheets | Escribir los movimientos en tu hoja |
+| Servicio externo | Enviar los tickets a la API de Gemini con tu clave |
+| Ejecutarse sin ti | El procesado automático cada hora |
+| Contenido en ventanas | Mostrar el asistente de instalación |
+
+</details>
+
+### 4. Pega tu clave de Gemini y elige el modelo
+Al pegar la clave, el desplegable muestra los modelos **Gemini Flash** disponibles para ti. Si no sabes cuál elegir, deja el **recomendado**. La hoja de Ingresos y Gastos es opcional.
+
+<p>
+  <img src="doc/img/install-1.png" width="290" alt="Asistente de instalación">
+  <img src="doc/img/install-2-select-model.png" width="290" alt="Selección del modelo de IA">
+</p>
+
+### 5. ¡Listo!
+El asistente crea la carpeta **«FinSheetFlow · Buzón»** en tu Drive y programa el procesado automático **cada hora**.
+
+<img src="doc/img/install-3.png" width="600" alt="Instalación completada">
+
+---
+
+## 📸 Uso: tickets de compra
+
+**1. Sube la foto del ticket** (o la factura en PDF) a la carpeta «FinSheetFlow · Buzón». Desde el móvil, con la app de Google Drive.
+
+<img src="doc/img/folder-2.png" width="600" alt="Ticket subido a la carpeta">
+
+**2. Espera al procesado automático** (cada hora) o pulsa **💼 FinSheetFlow → 📸 Procesar ahora**.
+
+<img src="doc/img/menu.png" width="600" alt="Menú Procesar ahora">
+
+**3. Cada producto aparece en Historial_Tickets**, con su precio, su categoría y si es *Necesidad* o *Deseo*.
+
+<img src="doc/img/ticket-history.png" width="700" alt="Productos del ticket desglosados">
+
+**4. El Dashboard resume tu gasto** por tipo y categoría.
+
+<img src="doc/img/dashboard.png" width="700" alt="Dashboard de gastos">
+
+## 🏦 Uso: extractos del banco
+
+**1. Descarga el extracto** desde la web de tu banco y súbelo a la misma carpeta.
+
+<img src="doc/img/folder-4-upload-xlsx.png" width="600" alt="Extracto subido a la carpeta">
+
+**2. Los movimientos aparecen en Historial_banco**, ya categorizados. Si subes el mismo extracto dos veces, no se duplican.
+
+<img src="doc/img/bank.png" width="700" alt="Movimientos del banco categorizados">
+
+**3. Enseña a FinSheetFlow tus categorías.** En la pestaña **Categorias**, escribe una palabra del concepto del banco y la categoría que le corresponde.
+
+<img src="doc/img/category.png" width="450" alt="Pestaña Categorias">
+
+**¿Tu banco no aparece?** Añade una fila en la pestaña **Config** con la fila de cabecera y las posiciones de las columnas de fecha, descripción e importe de su Excel o CSV.
+
+<img src="doc/img/config.png" width="600" alt="Pestaña Config con los bancos">
+
+---
+
+## 🧑‍💻 Instalación manual (desarrolladores)
 Si prefieres montar el script tú mismo con [clasp](https://github.com/google/clasp) o a mano, sube los ficheros de `src/` al proyecto de Apps Script vinculado a tu hoja y ejecuta `🚀 Instalar` desde el menú. Las propiedades del script que usa son:
 
 | Propiedad | Origen |
