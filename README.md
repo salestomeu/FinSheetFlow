@@ -166,10 +166,10 @@ Este proyecto es y seguirá siendo **100% de código abierto**. Si los parseador
 
 ---
 Documento FinSheetFlow:
-https://bit.ly/4gvSAl0
+https://linkly.link/3LDVV
 
 Documento Ingresos y Gastos:
-https://bit.ly/4jAn9rX
+https://linkly.link/3LDW8
 
 ## 📄 Licencia
 Este proyecto está bajo la Licencia MIT. Siéntete libre de clonarlo, modificarlo y enviar tus Pull Requests.
