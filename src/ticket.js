@@ -1,141 +1,135 @@
-// Cargar variables de entorno del usuario en Apps Script
-const scriptProperties = PropertiesService.getScriptProperties();
-const GEMINI_API_KEY = scriptProperties.getProperty('GEMINI_API_KEY');
-const SHEET_NAME = scriptProperties.getProperty('SHEET_NAME') || 'Historial_Tickets';
-const SPREADSHEET_ID = scriptProperties.getProperty('SPREADSHEET_ID');
+/**
+ * Extracción de tickets con Gemini.
+ * Modelo configurable (propiedad GEMINI_MODEL, la elige el asistente de instalación).
+ */
+const MODELO_POR_DEFECTO = 'gemini-2.5-flash';
 
 const Ticket = {
     procesarTicketEInsertar(blobImagen) {
+        const props = PropertiesService.getScriptProperties();
+        const apiKey = props.getProperty('GEMINI_API_KEY');
+        const modelo = props.getProperty('GEMINI_MODEL') || MODELO_POR_DEFECTO;
+        const nombreHoja = props.getProperty('SHEET_NAME') || 'Historial_Tickets';
+        const idHoja = props.getProperty('SPREADSHEET_ID');
 
-        if (!GEMINI_API_KEY) {
-            throw new Error("Por favor, configura la propiedad GEMINI_API_KEY en la configuración del script.");
-        }
+        if (!apiKey) throw new Error('Falta GEMINI_API_KEY. Ejecuta 🚀 Instalar desde el menú.');
+        if (!idHoja) throw new Error('Falta SPREADSHEET_ID. Ejecuta 🚀 Instalar desde el menú.');
 
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`;
+        const libro = SpreadsheetApp.openById(idHoja);
+        const tiendas = Ticket.leerTiendas(libro);
 
-        // Convertir la imagen a Base64 para el payload
-        const base64Image = Utilities.base64Encode(blobImagen.getBytes());
-        const mimeType = blobImagen.getContentType();
+        const prompt =
+            'Analiza este ticket o factura de compra. ' +
+            '1. TIENDA: nombre del comercio. Si coincide con alguno de esta lista, usa exactamente ese nombre: ' +
+            (tiendas.length ? tiendas.join(', ') : 'Mercadona, Lidl, Aldi, Eroski, Carrefour') + '. Si no, escribe el nombre tal como aparece. ' +
+            '2. FECHA de emisión en formato ISO AAAA-MM-DD. Si no la encuentras, deja el campo vacío. ' +
+            '3. Lista completa de productos con cantidad, precio unitario y precio total. ' +
+            'Clasifica cada producto por categoría (Comida, Limpieza, Higiene, Ropa, Mascotas, Jardín, Muebles, Mantenimiento u Otros) ' +
+            'y por tipo (Necesidad o Deseo) con un criterio financiero estándar.';
 
-        const prompt = "Analiza minuciosamente la imagen de este ticket de compra de supermercado. " +
-            "1. Identifica el nombre de la TIENDA (ej: Mercadona, Lidl, Carrefour, Eroski, Dia, Aldi, Hiper centro). " +
-            "2. Busca la FECHA de emisión del ticket (suele estar en formato DD/MM/AAAA o DD-MM-YY junto a la hora). Conviértela SIEMPRE a formato YYYY-MM-DD. " +
-            "3. Extrae la lista completa de productos (items), calcula sus precios y clasifícalos por Categoría (Comida, Limpieza, Ropa, Mascotas, Jardín, Muebles, Mantenimiento) y Tipo (Necesidad o Deseo). Aplica un criterio financiero estándar para el Tipo. " +
-            "Asegúrate de rellenar absolutamente todos los campos del JSON Schema.";
-
-        const payload = {
-            "contents": [{
-                "parts": [
-                    {"text": prompt},
-                    {"inlineData": {"mimeType": mimeType, "data": base64Image}}
-                ]
-            }],
-            "generationConfig": {
-                "responseMimeType": "application/json",
-                "responseSchema": {
-                    "type": "object",
-                    "properties": {
-                        "fecha_compra": {
-                            "type": "string",
-                            "description": "Fecha del ticket en formato DD/MM/YYYY. Si no la encuentras o dudas, usa la fecha de hoy."
-                        },
-                        "tienda": {
-                            "type": "string",
-                            "enum": ["Mercadona", "Lidl", "Aldi", "Eroski", "Carrefour", "Hiper Centro", "Otros"]
-                        },
-                        "items": {
-                            "type": "array",
-                            "items": {
-                                "type": "object",
-                                "properties": {
-                                    "cantidad": {"type": "string"},
-                                    "producto": {"type": "string"},
-                                    "precio_unitario": {"type": "number"},
-                                    "precio_total": {"type": "number"},
-                                    "categoria": {"type": "string"},
-                                    "tipo": {"type": "string"}
-                                },
-                                "required": ["cantidad", "producto", "precio_unitario", "precio_total", "categoria", "tipo"]
-                            }
+        const generationConfig = {
+            responseMimeType: 'application/json',
+            responseSchema: {
+                type: 'object',
+                properties: {
+                    fecha_compra: {type: 'string', description: 'Fecha en formato AAAA-MM-DD, o vacío si no aparece.'},
+                    tienda: {type: 'string'},
+                    items: {
+                        type: 'array',
+                        items: {
+                            type: 'object',
+                            properties: {
+                                cantidad: {type: 'number'},
+                                producto: {type: 'string'},
+                                precio_unitario: {type: 'number'},
+                                precio_total: {type: 'number'},
+                                categoria: {type: 'string'},
+                                tipo: {type: 'string', enum: ['Necesidad', 'Deseo']}
+                            },
+                            required: ['cantidad', 'producto', 'precio_unitario', 'precio_total', 'categoria', 'tipo']
                         }
                     }
                 },
-                "thinkingConfig": {
-                    "thinkingBudget": 0
-                }
+                required: ['fecha_compra', 'tienda', 'items']
             }
         };
+        // Desactivar el razonamiento solo en los modelos 2.5 Flash, que lo admiten (más rápido y barato).
+        if (/2\.5-flash/.test(modelo)) generationConfig.thinkingConfig = {thinkingBudget: 0};
 
-        const options = {
-            "method": "post",
-            "contentType": "application/json",
-            "payload": JSON.stringify(payload)
+        const payload = {
+            contents: [{
+                parts: [
+                    {text: prompt},
+                    {inlineData: {mimeType: blobImagen.getContentType(), data: Utilities.base64Encode(blobImagen.getBytes())}}
+                ]
+            }],
+            generationConfig: generationConfig
         };
 
-        const MAX_RETRIES = 5;
-        let attempts = 0;
-        let response;
-        let success = false;
+        const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modelo) +
+            ':generateContent?key=' + encodeURIComponent(apiKey);
+        const opciones = {method: 'post', contentType: 'application/json', payload: JSON.stringify(payload), muteHttpExceptions: true};
 
-        while (attempts < MAX_RETRIES && !success) {
-            try {
-                attempts++;
-                response = UrlFetchApp.fetch(url, options);
-
-                // Si el código de respuesta es 200, salimos del bucle
-                if (response.getResponseCode() === 200) {
-                    success = true;
-                }
-            } catch (error) {
-                Logger.log(`Intento ${attempts} fallido debido a saturación de la API (503/429).`);
-
-                if (attempts >= MAX_RETRIES) {
-                    throw new Error(`API de Gemini inaccesible tras ${MAX_RETRIES} intentos: ${error.toString()}`);
-                }
-
-                // Tiempo de espera exponencial: 2s, 4s, 8s...
-                const waitTime = Math.pow(2, attempts) * 1000;
-                Logger.log(`Esperando ${waitTime / 1000} segundos antes del siguiente intento...`);
-                Utilities.sleep(waitTime); // Pausa nativa de Google Apps Script
+        // Reintentos solo ante saturación (429) o errores temporales (5xx).
+        const MAX_INTENTOS = 5;
+        let respuesta;
+        for (let intento = 1; intento <= MAX_INTENTOS; intento++) {
+            respuesta = UrlFetchApp.fetch(url, opciones);
+            const codigo = respuesta.getResponseCode();
+            if (codigo === 200) break;
+            const temporal = codigo === 429 || codigo >= 500;
+            if (!temporal || intento === MAX_INTENTOS) {
+                throw new Error('Gemini (' + modelo + ') respondió ' + codigo + ': ' + respuesta.getContentText().slice(0, 300));
             }
+            Utilities.sleep(Math.pow(2, intento) * 1000);
         }
 
-        const jsonResponse = JSON.parse(response.getContentText());
-// Parsear el JSON estructurado devuelto por la API de Gemini
-        const resultadoText = jsonResponse.candidates[0].content.parts[0].text;
-        const data = JSON.parse(resultadoText);
+        const json = JSON.parse(respuesta.getContentText());
+        const texto = json.candidates && json.candidates[0] && json.candidates[0].content &&
+            json.candidates[0].content.parts && json.candidates[0].content.parts[0].text;
+        if (!texto) throw new Error('Gemini no devolvió datos para este ticket.');
+        const datos = JSON.parse(texto);
 
-        if (!SPREADSHEET_ID) {
-            throw new Error("Error: La propiedad SPREADSHEET_ID no está configurada.");
-        }
-        const targetSpreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
-        const sheet = targetSpreadsheet.getSheetByName(SHEET_NAME) || targetSpreadsheet.insertSheet(SHEET_NAME);
-
-// Ajustamos las cabeceras para reflejar los nuevos metadatos del ticket
-        if (sheet.getLastRow() === 0) {
-            sheet.appendRow(["Fecha Compra", "Tienda", "Cantidad", "Producto", "Precio Unitario", "Precio Total", "Categoría", "Tipo", "Fecha Registro"]);
+        const hoja = libro.getSheetByName(nombreHoja) || libro.insertSheet(nombreHoja);
+        if (hoja.getLastRow() === 0) {
+            hoja.appendRow(['Fecha Compra', 'Tienda', 'Cantidad', 'Producto', 'Precio Unitario', 'Precio Total', 'Categoría', 'Tipo', 'Fecha Registro']);
         }
 
+        const fecha = Ticket.aFecha(datos.fecha_compra) || 'No detectada';
+        const tienda = datos.tienda || 'No detectada';
+        const registro = new Date();
+        const filas = (datos.items || []).map(item => [
+            fecha, tienda, item.cantidad, item.producto, item.precio_unitario,
+            item.precio_total, item.categoria, item.tipo, registro
+        ]);
+        if (!filas.length) return;
 
-        const fechaRegistro = new Date(); // Timestamp local de cuando ejecutas la app
+        // Una sola escritura para todo el ticket (más rápido y gasta menos cuota que appendRow por fila).
+        hoja.getRange(hoja.getLastRow() + 1, 1, filas.length, filas[0].length).setValues(filas);
+    },
 
-// Extraemos las variables globales que ha identificado el modelo
-        const fechaCompra = data.fecha_compra || "No detectada";
-        const tienda = data.tienda || "No detectada";
+    /** Convierte 'AAAA-MM-DD' (o 'DD/MM/AAAA') en Date, sin depender de la configuración regional. */
+    aFecha(texto) {
+        const t = String(texto || '').trim();
+        let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+        m = t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+        if (m) {
+            const anio = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+            return new Date(anio, +m[2] - 1, +m[1]);
+        }
+        return null;
+    },
 
-// Insertamos fila por fila asociando la cabecera del ticket a cada producto
-        data.items.forEach(item => {
-            sheet.appendRow([
-                fechaCompra,
-                tienda,
-                item.cantidad,
-                item.producto,
-                item.precio_unitario,
-                item.precio_total,
-                item.categoria,
-                item.tipo,
-                fechaRegistro
-            ]);
-        });
+    /** Lee la lista de la sección "Tiendas" de la pestaña Config (hasta la primera celda vacía). */
+    leerTiendas(libro) {
+        const hoja = libro.getSheetByName('Config') || libro.getSheetByName('config');
+        if (!hoja) return [];
+        const col = hoja.getRange('A1:A100').getValues().map(f => String(f[0]).trim());
+        const inicio = col.findIndex(v => v.toLowerCase() === 'tiendas');
+        if (inicio < 0) return [];
+        const tiendas = [];
+        for (let i = inicio + 1; i < col.length && col[i] !== ''; i++) tiendas.push(col[i]);
+        return tiendas;
     }
 };

@@ -24,10 +24,16 @@
   <? } ?>
 
   <label for="apiKey">1. Clave de Gemini</label>
-  <input type="password" id="apiKey" placeholder="AIza..." autocomplete="off">
+  <input type="password" id="apiKey" placeholder="AIza..." autocomplete="off" onchange="cargarModelos()" onpaste="setTimeout(cargarModelos, 50)">
   <div class="ayuda">Gratis en <a href="https://aistudio.google.com/apikey" target="_blank">Google AI Studio</a> → «Create API key». Se guarda solo en tu copia del script.</div>
 
-  <label for="urlIG">2. Hoja de Ingresos y Gastos (opcional)</label>
+  <label for="modelo">2. Modelo de IA</label>
+  <select id="modelo" disabled style="width:100%;padding:8px;border:1px solid #dadce0;border-radius:4px;">
+    <option>Pega tu clave para ver los modelos disponibles</option>
+  </select>
+  <div class="ayuda" id="ayudaModelo">Modelos Gemini Flash: rápidos y económicos; suelen tener capa gratuita. Puedes cambiarlo después con ⚙️ Reconfigurar.</div>
+
+  <label for="urlIG">3. Hoja de Ingresos y Gastos (opcional)</label>
   <input type="text" id="urlIG" placeholder="https://docs.google.com/spreadsheets/d/...">
   <div class="ayuda">Si la usas, pega aquí su enlace. Puedes dejarlo vacío y añadirla más tarde reinstalando.</div>
 
@@ -42,6 +48,41 @@
   <div id="estado"></div>
 
   <script>
+    function cargarModelos() {
+      const clave = document.getElementById('apiKey').value.trim();
+      const sel = document.getElementById('modelo');
+      const ayuda = document.getElementById('ayudaModelo');
+      if (!clave) return;
+      sel.disabled = true;
+      sel.innerHTML = '<option>Cargando modelos…</option>';
+      google.script.run
+        .withSuccessHandler(function (r) {
+          if (!r.ok) {
+            sel.innerHTML = '<option>—</option>';
+            ayuda.className = 'ayuda error';
+            ayuda.textContent = r.mensaje;
+            return;
+          }
+          sel.innerHTML = '';
+          r.modelos.forEach(function (m) {
+            const o = document.createElement('option');
+            o.value = m.id;
+            o.textContent = m.nombre + (m.id === r.recomendado ? '  (recomendado)' : '');
+            if (m.id === r.recomendado) o.selected = true;
+            sel.appendChild(o);
+          });
+          sel.disabled = false;
+          ayuda.className = 'ayuda';
+          ayuda.textContent = r.modelos.length + ' modelos Flash disponibles con tu clave. Los límites gratuitos de cada uno se ven en Google AI Studio.';
+        })
+        .withFailureHandler(function (e) {
+          sel.innerHTML = '<option>—</option>';
+          ayuda.className = 'ayuda error';
+          ayuda.textContent = 'No he podido cargar los modelos: ' + e.message;
+        })
+        .listarModelos(clave);
+    }
+
     function instalar() {
       const boton = document.getElementById('boton');
       const estado = document.getElementById('estado');
@@ -69,6 +110,7 @@
         .instalar({
           apiKey: document.getElementById('apiKey').value,
           urlIngresosGastos: document.getElementById('urlIG').value,
+          modelo: document.getElementById('modelo').disabled ? '' : document.getElementById('modelo').value,
           telemetria: tel ? tel.checked : false
         });
     }

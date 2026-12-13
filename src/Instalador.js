@@ -51,6 +51,46 @@ function abrirInstalador() {
 }
 
 /**
+ * Devuelve los modelos Gemini Flash que admiten generateContent con esta clave.
+ * Los Flash son los rápidos y económicos; los que suelen tener capa gratuita.
+ * @return {{ok:boolean, mensaje?:string, modelos?:Array<{id:string,nombre:string}>, recomendado?:string}}
+ */
+function listarModelos(apiKey) {
+    apiKey = String(apiKey || '').trim();
+    if (!apiKey) return {ok: false, mensaje: 'Pega primero tu clave de Gemini.'};
+    const modelos = [];
+    let pagina = '';
+    do {
+        const url = 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=' + encodeURIComponent(apiKey) +
+            (pagina ? '&pageToken=' + encodeURIComponent(pagina) : '');
+        const r = UrlFetchApp.fetch(url, {muteHttpExceptions: true});
+        if (r.getResponseCode() !== 200) {
+            return {ok: false, mensaje: 'La clave de Gemini no es válida (código ' + r.getResponseCode() + '). Revísala en Google AI Studio.'};
+        }
+        const json = JSON.parse(r.getContentText());
+        (json.models || []).forEach(m => {
+            const id = String(m.name || '').replace(/^models\//, '');
+            const metodos = m.supportedGenerationMethods || [];
+            if (/^gemini-/.test(id) && /flash/.test(id) && metodos.indexOf('generateContent') >= 0 &&
+                !/(tts|image|audio|live|embedding|native)/.test(id)) {
+                modelos.push({id: id, nombre: m.displayName || id});
+            }
+        });
+        pagina = json.nextPageToken || '';
+    } while (pagina);
+
+    // Estables primero, luego "preview"; dentro de cada grupo, versión más alta primero.
+    const preview = id => /(preview|exp)/.test(id) ? 1 : 0;
+    modelos.sort((a, b) => preview(a.id) - preview(b.id) || b.id.localeCompare(a.id, undefined, {numeric: true}));
+    if (!modelos.length) return {ok: false, mensaje: 'Tu clave no tiene acceso a ningún modelo Gemini Flash.'};
+
+    const actual = PropertiesService.getScriptProperties().getProperty('GEMINI_MODEL');
+    const recomendado = (actual && modelos.some(m => m.id === actual)) ? actual
+        : (modelos.find(m => m.id === MODELO_POR_DEFECTO) || modelos[0]).id;
+    return {ok: true, modelos: modelos, recomendado: recomendado};
+}
+
+/**
  * Lo llama el diálogo al pulsar "Instalar".
  * @param {{apiKey:string, urlIngresosGastos:string, telemetria:boolean}} datos
  * @return {{ok:boolean, mensaje:string, carpetaUrl?:string}}
@@ -59,12 +99,12 @@ function instalar(datos) {
     const apiKey = String(datos.apiKey || '').trim();
     if (!apiKey) return {ok: false, mensaje: 'Falta la clave de Gemini.'};
 
-    // 1. Validar la clave sin gastar cuota de generación.
-    const prueba = UrlFetchApp.fetch(
-        'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1&key=' + encodeURIComponent(apiKey),
-        {muteHttpExceptions: true});
-    if (prueba.getResponseCode() !== 200) {
-        return {ok: false, mensaje: 'La clave de Gemini no es válida (código ' + prueba.getResponseCode() + '). Revísala en Google AI Studio.'};
+    // 1. Validar la clave y el modelo elegido (sin gastar cuota de generación).
+    const lista = listarModelos(apiKey);
+    if (!lista.ok) return {ok: false, mensaje: lista.mensaje};
+    const modelo = String(datos.modelo || '').trim() || lista.recomendado;
+    if (!lista.modelos.some(m => m.id === modelo)) {
+        return {ok: false, mensaje: 'El modelo "' + modelo + '" no está disponible con tu clave.'};
     }
 
     // 2. Hoja opcional de Ingresos y Gastos.
@@ -102,10 +142,21 @@ function instalar(datos) {
     // 4. Propiedades.
     const nuevas = {
         GEMINI_API_KEY: apiKey,
+        GEMINI_MODEL: modelo,
         SPREADSHEET_ID: hoja.getId(),
         DRIVE_FOLDER_ID: carpeta.getId()
     };
     if (idIngresosGastos) nuevas.INGRESOS_GASTOS = idIngresosGastos;
+
+    // Nombres reales de las pestañas de la plantilla, sin depender de mayúsculas.
+    const pestanas = hoja.getSheets().map(h => h.getName());
+    const buscar = (nombre) => pestanas.find(n => n.trim().toLowerCase() === nombre.toLowerCase());
+    const tickets = buscar('Historial_Tickets');
+    const banco = buscar('Historial_Banco');
+    const omitir = buscar('Omitir');
+    if (tickets) nuevas.SHEET_NAME = tickets;
+    if (banco) nuevas.CSV_SHEET_NAME = banco;
+    if (omitir) nuevas.OMITIR_SHEET_NAME = omitir;
     props.setProperties(nuevas, false);
 
     // 5. Activador horario (uno solo, aunque se reinstale).
