@@ -6,6 +6,10 @@
 
 <img src="doc/img/ticket-history.png" width="700" alt="Ticket desglosado por FinSheetFlow">
 
+▶️ **Míralo en 1 minuto:**
+
+[![Vídeo de FinSheetFlow en 1 minuto](https://img.youtube.com/vi/17kUnQPH8J0/hqdefault.jpg)](https://youtu.be/17kUnQPH8J0)
+
 👉 [Instalación en 2 minutos](#️-instalación-paso-a-paso-2-minutos)
 
 ---
