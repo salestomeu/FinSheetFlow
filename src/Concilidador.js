@@ -10,7 +10,8 @@ const Conciliador = {
         DIAS_APROX: 3,
         CONCILIABLES: ['Comida', 'Otros', 'Ropa', 'Limpieza', 'Mantenimiento / Reformas',
             'Muebles / Electrodomésticos', 'Jardín', 'Regalos', 'Medicinas'],
-        ALIAS: { 'mantenimiento': 'Limpieza' }
+        // Categorías antiguas de los tickets -> nombre de la plantilla
+        ALIAS: { 'mantenimiento': 'Limpieza', 'higiene': 'Limpieza', 'muebles': 'Muebles / Electrodomésticos' }
     },
 
     MESES: ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto',

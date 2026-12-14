@@ -28,30 +28,42 @@ const ConsolidadorPlantilla = {
             Logger.log(`Escribiendo datos consolidados en Presupuestos -> Pestaña: ${nombrePestañaMes}`);
             const rangoPlantilla = hojaMes.getDataRange();
             const datosPlantilla = rangoPlantilla.getValues();
+            const formulasPlantilla = rangoPlantilla.getFormulas();
 
-            const INDICE_COLUMNA_GASTOS = 6; // Columna G
-            const NUM_COLUMNA_GASTOS = 9;
+            const COL_INGRESOS_ETIQUETA = 1; // Columna B (Sueldo, Intereses, Dividendos…)
+            const COL_INGRESOS_ACTUAL = 4;   // Columna D (número de columna, base 1)
+            const COL_GASTOS_ETIQUETA = 6;   // Columna G
+            const COL_GASTOS_ACTUAL = 9;     // Columna I (número de columna, base 1)
+
+            // Cada categoría se escribe una sola vez (p. ej. "Otros" aparece en varias secciones)
+            // y nunca se pisa una celda con fórmula (p. ej. dividendos alimentados desde otra hoja).
+            const escritas = new Set();
+            const escribir = (fila, col, etiqueta, valor) => {
+                if (escritas.has(etiqueta)) return;
+                if (formulasPlantilla[fila][col - 1]) {
+                    Logger.log(`↷ ${nombrePestañaMes}: "${etiqueta}" tiene fórmula; no se sobrescribe.`);
+                    escritas.add(etiqueta);
+                    return;
+                }
+                hojaMes.getRange(fila + 1, col).setValue(valor);
+                escritas.add(etiqueta);
+            };
 
             for (let fila = 0; fila < datosPlantilla.length; fila++) {
-                if (datosPlantilla[fila].length > INDICE_COLUMNA_GASTOS) {
-                    const textoCelda = String(datosPlantilla[fila][INDICE_COLUMNA_GASTOS]).trim();
+                const filaDatos = datosPlantilla[fila];
 
-                    if (mapaTotalesReales.has(textoCelda)) {
-                        let totalGasto = mapaTotalesReales.get(textoCelda);
-                        if (totalGasto < 0) {
-                            totalGasto = Math.abs(totalGasto);
-                        }
-
-                        // Escritura en el documento de presupuestos
-                        hojaMes.getRange(fila + 1, NUM_COLUMNA_GASTOS).setValue(totalGasto);
-                    }
+                // Gastos: importe en positivo en la columna "Actual"
+                const gasto = String(filaDatos[COL_GASTOS_ETIQUETA] ?? '').trim();
+                if (gasto && mapaTotalesReales.has(gasto)) {
+                    escribir(fila, COL_GASTOS_ACTUAL, 'G:' + gasto, Math.abs(mapaTotalesReales.get(gasto)));
                 }
-            }
 
-            const sueldo = String(datosPlantilla[5][4]).trim();
-            if (mapaTotalesReales.has(sueldo)) {
-                let ingreso = mapaTotalesReales.get(sueldo);
-                hojaMes.getRange(4, 5).setValue(ingreso);
+                // Ingresos: solo si el neto de la categoría es positivo
+                const ingreso = String(filaDatos[COL_INGRESOS_ETIQUETA] ?? '').trim();
+                if (ingreso && mapaTotalesReales.has(ingreso)) {
+                    const importe = mapaTotalesReales.get(ingreso);
+                    if (importe > 0) escribir(fila, COL_INGRESOS_ACTUAL, 'I:' + ingreso, importe);
+                }
             }
         }
 

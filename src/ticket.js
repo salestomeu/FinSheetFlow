@@ -4,6 +4,11 @@
  */
 const MODELO_POR_DEFECTO = 'gemini-2.5-flash';
 
+// Mismos nombres que las filas de gastos de la plantilla de Ingresos y Gastos (columna G),
+// para que el consolidador pueda trasladar los importes sin traducciones.
+const CATEGORIAS_TICKET = ['Comida', 'Limpieza', 'Ropa', 'Mascotas', 'Jardín', 'Muebles / Electrodomésticos',
+    'Mantenimiento / Reformas', 'Medicinas', 'Regalos', 'Otros'];
+
 const Ticket = {
     procesarTicketEInsertar(blobImagen) {
         const props = PropertiesService.getScriptProperties();
@@ -24,7 +29,8 @@ const Ticket = {
             (tiendas.length ? tiendas.join(', ') : 'Mercadona, Lidl, Aldi, Eroski, Carrefour') + '. Si no, escribe el nombre tal como aparece. ' +
             '2. FECHA de emisión en formato ISO AAAA-MM-DD. Si no la encuentras, deja el campo vacío. ' +
             '3. Lista completa de productos con cantidad, precio unitario y precio total. ' +
-            'Clasifica cada producto por categoría (Comida, Limpieza, Higiene, Ropa, Mascotas, Jardín, Muebles, Mantenimiento u Otros) ' +
+            'Clasifica cada producto en una de estas categorías, escrita exactamente así: ' + CATEGORIAS_TICKET.join(', ') + '. ' +
+            'Los productos de higiene personal y de limpieza van en Limpieza. ' +
             'y por tipo (Necesidad o Deseo) con un criterio financiero estándar.';
 
         const generationConfig = {
@@ -43,7 +49,7 @@ const Ticket = {
                                 producto: {type: 'string'},
                                 precio_unitario: {type: 'number'},
                                 precio_total: {type: 'number'},
-                                categoria: {type: 'string'},
+                                categoria: {type: 'string', enum: CATEGORIAS_TICKET},
                                 tipo: {type: 'string', enum: ['Necesidad', 'Deseo']}
                             },
                             required: ['cantidad', 'producto', 'precio_unitario', 'precio_total', 'categoria', 'tipo']
