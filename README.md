@@ -1,3 +1,5 @@
+🇬🇧 [Read in English](README.en.md)
+
 # FinSheetFlow
 
 **FinSheetFlow** es un motor *open-source* y *serverless* desarrollado en Google Apps Script que automatiza por completo la gestión de tus finanzas personales directamente en Google Sheets.
@@ -16,7 +18,7 @@
 
 ### 📸 OCR de Tickets con IA (Gemini API)
 *   **OCR Avanzado:** Extrae automáticamente la fecha de compra, el nombre del establecimiento comercial y el desglose de productos desde una imagen (`.jpg`, `.png`) o archivo `.pdf`.
-*   **Categorización Inteligente:** Clasifica cada producto bajo reglas financieras configurables (`Comida`, `Limpieza`, `Ropa`, `Mascotas`, `Jardín`, `Muebles`, `Mantenimiento`).
+*   **Categorización Inteligente:** Clasifica cada producto con las mismas categorías que la plantilla de Ingresos y Gastos (`Comida`, `Limpieza`, `Ropa`, `Mascotas`, `Jardín`, `Muebles / Electrodomésticos`, `Mantenimiento / Reformas`, `Medicinas`, `Regalos`, `Otros`).
 *   **Control de Gastos:** Discierne entre `Necesidad` y `Deseo` aplicando principios de la ley de Pareto para ayudarte a optimizar el presupuesto mensual.
 
 ### 🏦 Parseadores Bancarios Configurables
